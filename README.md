@@ -1,164 +1,192 @@
-# Wallet REST API (Backend Test)
+# Wallet REST API (Golang)
 
-Implementation of the requirements from **"Soal Test BE Tahap 2 – REST API – Golang"**.
+Backend REST API untuk sistem wallet sederhana menggunakan **Golang**, **Gin**, **GORM**, **PostgreSQL**, dan **Docker Compose**.
 
+## Features
+- Register & Login (JWT)
+- Top Up Balance
+- Pay Transaction
+- Transfer Balance (**Asynchronous / Background Worker**)
+- Transaction History
+- Update Profile
 
-### Endpoints
-- `POST /register` — create user (PIN stored as bcrypt hash)
-- `POST /login` — JWT access token
-- `POST /topup` — add balance
-- `POST /pay` — deduct balance (remarks supported)
-- `POST /transfer` — debit sender + enqueue transfer (receiver credit is processed asynchronously)
-- `GET /transactions` — transaction report
-- `PUT /profile` — update profile
+---
 
-### Key behaviors (important for review)
-- **All balance changes are done in a DB transaction** and use **row locking** (`SELECT ... FOR UPDATE`) to avoid race conditions.
-- **Transfer is async**:
-  - API request debits sender + creates a `PENDING` transfer record.
-  - A background worker credits the receiver and marks it `SUCCESS`.
+## Tech Stack
+- Golang 1.20+
+- Gin Framework
+- GORM
+- PostgreSQL (Docker)
+- JWT Authentication
+- Docker & Docker Compose
 
-## Tech stack
-- Go + Gin
-- PostgreSQL
-- GORM (runtime DB access)
-- SQL migrations (in `/migrations`)
-- JWT
+---
 
-## Repo structure
-
+## Project Structure
 ```
 .
-├── cmd/api/main.go              # app entry
-├── internal
-│   ├── config/                  # env config
-│   ├── db/                      # db + migrations
-│   ├── http/                    # router + handlers
-│   ├── middleware/              # JWT auth
-│   ├── models/                  # GORM models
-│   ├── repo/                    # db access
-│   ├── service/                 # business logic
-│   └── worker/                  # async transfer worker
-├── migrations/                  # SQL migrations
-├── postman/                     # Postman collection + environment
-└── example_data.sql             # optional sample (structure/demo only)
+├── cmd/api/main.go
+├── config/
+├── internal/
+│   ├── handler
+│   ├── service
+│   ├── repository
+│   └── worker
+├── migrations/
+├── models/
+├── postman/
+│   └── Onick-Wallet-API.postman_collection.json
+├── docker-compose.yml
+├── Dockerfile
+├── .env.example
+└── README.md
 ```
 
 ---
 
-# Getting started (Windows + PostgreSQL + Postman)
+## Prerequisites
+- Docker Desktop
+- Docker Compose
+- Postman (for API testing)
 
-## 1) Prerequisites
-- Go **1.20+**
-- PostgreSQL **13+**
-- Postman
+PostgreSQL **tidak perlu di-install di local machine**  
+Database berjalan **di dalam Docker container**
 
-## 2) Create database
-Create an empty database in PostgreSQL (pgAdmin or psql):
+---
 
-```sql
-CREATE DATABASE wallet_db;
+## Environment Configuration
+
+Copy file environment:
+```bash
+cp .env.example .env
 ```
 
-## 3) Configure environment
-Copy env template:
-
-```powershell
-copy .env.example .env
-```
-
-Edit `.env`:
-
+Isi `.env` **(JANGAN DIUBAH JIKA PAKAI DOCKER)**:
 ```env
-APP_PORT=8080
-JWT_SECRET=supersecretjwt
+HTTP_ADDR=:8080
 
-DB_HOST=localhost
-DB_PORT=5432
-DB_USER=postgres
-DB_PASSWORD=postgres
-DB_NAME=wallet_db
-DB_SSLMODE=disable
+DB_DRIVER=postgres
+DB_DSN=postgres://wallet:wallet@db:5432/wallet?sslmode=disable
 
-# Worker polling interval
-TRANSFER_POLL_EVERY=1s
+JWT_SECRET=change-me
+ACCESS_TOKEN_TTL=15m
+REFRESH_TOKEN_TTL=168h
+
+TRANSFER_POLL_EVERY=2s
+TRANSFER_BATCH_SIZE=20
+MIGRATIONS_PATH=migrations
 ```
 
-## 4) Run the server
+`db` adalah **service name** database di `docker-compose.yml`
 
-```powershell
-go mod tidy
-go run .\cmd\api
+---
+
+## Database Configuration
+Database dikonfigurasi di `docker-compose.yml`:
+
+- User: `wallet`
+- Password: `wallet`
+- Database: `wallet`
+
+Database akan otomatis dibuat saat container pertama kali dijalankan.
+
+---
+
+## Run Application (FROM SCRATCH)
+
+Dari root project:
+
+```bash
+docker compose down -v
+docker compose up --build
 ```
 
-Server will run on:
-- `http://localhost:8080`
+Service yang berjalan:
+- API: http://localhost:8080
+- PostgreSQL: container `db`
 
-> Migrations are executed automatically on startup.
-
----
-
-# Testing with Postman
-
-This repo includes:
-- `postman/Wallet-API.postman_collection.json`
-- `postman/Wallet-API.postman_environment.json`
-
-## 1) Import
-Postman → **Import** → select both JSON files.
-
-## 2) Run flow
-1. **Register**
-2. **Login (set token)** → automatically stores JWT into environment variable `token`
-3. **Topup**, **Pay**, **Transactions Report**, **Update Profile**
-
-## Transfer (async)
-- Register a **second** user to obtain their `user_id`.
-- Put it into environment variable `target_user_id`.
-- Run **Transfer (Async)**.
-
-Expected behavior:
-- Response returns a transfer with `PENDING` (or equivalent).
-- Within ~1 second, the worker processes it and the receiver is credited.
+Cek status container:
+```bash
+docker compose ps
+```
 
 ---
 
-# Background worker (how to verify)
+## Verify Database
+Masuk ke container database:
+```bash
+docker compose exec db psql -U wallet -d wallet
+```
 
-The transfer worker starts automatically when the app runs:
-- Code: `internal/worker/transfer_worker.go`
-- Started from: `cmd/api/main.go` (goroutine)
-
-How to verify it works:
-1. Run `/transfer` in Postman.
-2. Watch logs in the console (worker will process pending transfers).
-3. Check DB (optional): transfer status changes from `PENDING` → `SUCCESS`.
-
----
-
-# Design decisions (interview-ready)
-
-## Why async transfer?
-- Keeps HTTP request fast and non-blocking.
-- Closer to real-world payment systems: transfer can be retried safely.
-- Lets worker handle eventual consistency and operational concerns.
-
-## Concurrency / safety
-- Balance operations use a DB transaction + row locking to prevent:
-  - double spending
-  - race conditions under concurrent requests
-
-## Security
-- PIN stored as bcrypt hash.
-- JWT required for all non-auth endpoints.
+Test query:
+```sql
+select 1;
+```
 
 ---
 
-# Notes & limitations
-- `example_data.sql` is provided for **structure/demo only**. For valid login, create users via `/register` so the PIN hash is correct.
-- For production hardening: add request idempotency keys, structured logging, metrics, and a dead-letter state for failed transfers.
+## API Testing (Postman)
+
+Import file berikut ke Postman:
+```
+postman/Wallet-API.postman_collection.json
+```
+
+### Environment Variables
+| Key | Value |
+|-----|------|
+| base_url | http://localhost:8080 |
+| token | (empty) |
+| target_user_id | (empty) |
 
 ---
 
-# License
+## API Test Flow (WAJIB URUT)
+1. Register
+2. Login (JWT otomatis disimpan ke environment `token`)
+3. Topup
+4. Pay
+5. Register user kedua → simpan `user_id` ke `target_user_id`
+6. Transfer (Async) → status awal `PENDING`
+7. Tunggu 1–2 detik
+8. Transactions Report → status `SUCCESS`
+
+---
+
+## Asynchronous Transfer Worker
+Transfer saldo diproses oleh **background worker**:
+- `/transfer` hanya melakukan debit saldo pengirim
+- Worker akan credit saldo penerima & update status menjadi `SUCCESS`
+
+Worker dijalankan otomatis saat aplikasi start.
+
+---
+
+## Common Issues
+
+### lookup db: no such host
+Aplikasi dijalankan tanpa Docker.  
+Gunakan:
+```bash
+docker compose up
+```
+
+### password authentication failed
+Credential DB tidak sinkron / volume lama.  
+Solusi:
+```bash
+docker compose down -v
+docker compose up --build
+```
+
+---
+
+## Notes
+- Project ini **Docker-only**
+- Jangan jalankan `go run` langsung di host
+- Semua konfigurasi database mengikuti `docker-compose.yml`
+
+---
+
+## License
 MIT
