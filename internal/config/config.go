@@ -24,7 +24,7 @@ func MustLoad() Config {
 	cfg := Config{
 		HTTPAddr:          getenv("HTTP_ADDR", ":8080"),
 		DBDriver:          getenv("DB_DRIVER", "postgres"),
-		DBDSN:             getenv("DB_DSN", "postgres://postgres:@dahparah@db:5432/wallet_db?sslmode=disable"),
+		DBDSN:             getenv("DB_DSN", "postgres://wallet:wallet@localhost:5432/wallet?sslmode=disable"),
 		JWTSecret:         getenv("JWT_SECRET", "dev-secret-change-me"),
 		AccessTokenTTL:    mustDuration(getenv("ACCESS_TOKEN_TTL", "15m")),
 		RefreshTokenTTL:   mustDuration(getenv("REFRESH_TOKEN_TTL", "168h")),
