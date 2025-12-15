@@ -35,7 +35,7 @@ Backend REST API untuk sistem wallet sederhana menggunakan **Golang**, **Gin**, 
 ├── migrations/
 ├── models/
 ├── postman/
-│   └── Onick-Wallet-API.postman_collection.json
+│   └── Wallet-API.postman_collection.json
 ├── docker-compose.yml
 ├── Dockerfile
 ├── .env.example
