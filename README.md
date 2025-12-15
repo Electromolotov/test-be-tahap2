@@ -13,7 +13,7 @@ Backend REST API untuk sistem wallet sederhana menggunakan **Golang**, **Gin**, 
 ---
 
 ## Tech Stack
-- Golang 1.20+
+- Golang 1.25+
 - Gin Framework
 - GORM
 - PostgreSQL (Docker)
