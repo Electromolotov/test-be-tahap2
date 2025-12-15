@@ -1,0 +1,253 @@
+{
+  "info": {
+    "_postman_id": "7c09442a-a1e1-4861-9b06-9a817c770bda",
+    "name": "Onick Wallet API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Postman collection for Wallet REST API (Register, Login JWT, Topup, Pay, Transfer async, Transactions report, Update profile)."
+  },
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"first_name\": \"Guntur\",\n  \"last_name\": \"Saputro\",\n  \"phone_number\": \"0811255501\",\n  \"address\": \"Jakarta\",\n  \"pin\": \"123456\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login (set token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "let jsonData = {};",
+                  "try { jsonData = pm.response.json(); } catch (e) {}",
+                  "",
+                  "// Expected: { status: 'SUCCESS', result: { access_token: '...' } }",
+                  "const token = (jsonData && jsonData.result && (jsonData.result.access_token || jsonData.result.token)) || null;",
+                  "if (token) {",
+                  "  pm.environment.set('token', token);",
+                  "}",
+                  "",
+                  "pm.test('Token stored to environment', function () {",
+                  "  pm.expect(pm.environment.get('token')).to.be.ok;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone_number\": \"0811255501\",\n  \"pin\": \"123456\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Wallet",
+      "item": [
+        {
+          "name": "Topup",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/topup",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "topup"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 500000\n}"
+            }
+          }
+        },
+        {
+          "name": "Pay",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/pay",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pay"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 100000,\n  \"remarks\": \"Pulsa Telkomsel 100k\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Transfer (Async)",
+          "description": "Isi variable `target_user_id` di Environment dengan UUID user tujuan. Transfer diproses async oleh background worker.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/transfer",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "transfer"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"target_user\": \"{{target_user_id}}\",\n  \"amount\": 30000,\n  \"remarks\": \"Hadiah Ultah\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reports & Profile",
+      "item": [
+        {
+          "name": "Transactions Report",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/transactions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "transactions"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update Profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/profile",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "profile"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"first_name\": \"Tom\",\n  \"last_name\": \"Araya\",\n  \"address\": \"Jl. Diponegoro No. 215\"\n}"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "target_user_id",
+      "value": ""
+    }
+  ]
+}
